@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>三国志14 Companion · 势力命令</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #191410;
+      color: #f6ead2;
+      --serif: "Songti SC", "Noto Serif CJK SC", "Microsoft YaHei", serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    button, select { font: inherit; }
+    button { color: inherit; cursor: pointer; touch-action: manipulation; }
+    [aria-disabled="true"], :disabled { cursor: default; }
+    :focus-visible { outline: 2px solid #ffdc83; outline-offset: 3px; }
+    [hidden] { display: none !important; }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(240px, 292px);
+      align-items: start;
+      gap: 24px;
+      width: min(1400px, 100%);
+      padding: 24px;
+      margin-inline: auto;
+    }
+    .display-frame { min-width: 0; margin: 0; }
+    figcaption { display: flex; justify-content: space-between; gap: 8px; padding-bottom: 10px; color: #dccbb5; font-size: 13px; }
+    .panel-window { container-type: inline-size; width: 100%; aspect-ratio: var(--panel-ratio, 4 / 3); }
+    .panel {
+      position: relative;
+      display: grid;
+      grid-template-rows: 8.25cqw minmax(0, 1fr);
+      gap: 1.4cqw;
+      height: 100%;
+      padding: 2.7cqw 3.18cqw 2.68cqw;
+      background: radial-gradient(ellipse at 8% 2%, #57221a, #2e1d15 49%, #17120f 89%);
+      box-shadow: inset 0 0 0 1px #88613b, inset 0 0 1.9cqw #0e0a08;
+    }
+    .panel::before {
+      content: "";
+      position: absolute;
+      inset: 1.1cqw;
+      border: 1px solid #86603f;
+      box-shadow: inset 0 0 0 1px #110d0b, 0 0 0 1px #3a261b;
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 0 0, .8cqw .8cqw, .8cqw calc(100% - .8cqw), calc(100% - .8cqw) calc(100% - .8cqw), calc(100% - .8cqw) .8cqw, .8cqw .8cqw);
+      pointer-events: none;
+    }
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1cqw;
+      padding: 0 1.25cqw;
+      border-block: 1px solid #976939;
+      background:
+        linear-gradient(90deg, #37161113, #130a0880),
+        repeating-linear-gradient(135deg, #c3844a0d 0 .11cqw, transparent .11cqw .76cqw),
+        radial-gradient(ellipse at 0 0, #713428, #3c201a 76%);
+      box-shadow: inset 0 0 0 1px #251610, inset 0 -.28cqw #2a1714, 0 .25cqw .5cqw #1009057a;
+    }
+    .panel-header h1 { margin: 0; color: #ffe9b7; font: 800 5.05cqw/1.05 var(--serif); letter-spacing: .3cqw; text-shadow: 0 2px #210e0a; }
+    .phase {
+      display: flex;
+      align-items: center;
+      gap: .7cqw;
+      padding: .65cqw 1.08cqw;
+      border: 1px solid #a2794d;
+      background: #271d16;
+      color: #e8c894;
+      font-size: 2.1cqw;
+      white-space: nowrap;
+    }
+    .phase::before { content: ""; width: .56cqw; aspect-ratio: 1; background: #e9bd78; transform: rotate(45deg); }
+    .panel[data-paused="true"] .phase { border-color: #84786b; color: #e0d2c5; }
+    .panel[data-paused="true"] .phase::before { background: #c4ad99; }
+
+    .board { display: grid; grid-template-columns: 17.65cqw minmax(0, 1fr); gap: 1.45cqw; min-height: 0; }
+    .categories {
+      display: flex;
+      flex-direction: column;
+      justify-content: start;
+      gap: .56cqw;
+      padding: .72cqw;
+      border: 1px solid #94633b;
+      background: linear-gradient(100deg, #4d251d, #271b15 87%);
+      box-shadow: inset 0 0 0 2px #251611;
+      overflow: auto;
+    }
+    .category {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: .3cqw;
+      min-height: 6.25cqw;
+      padding: .4cqw 1.17cqw .4cqw 1.09cqw;
+      border: 1px solid #a57853;
+      background: linear-gradient(180deg, #74392b, #4c261f);
+      box-shadow: inset 0 0 0 1px #3f211a;
+      color: #f5dfb8;
+      font: 800 3.13cqw/1 var(--serif);
+      text-align: start;
+      text-shadow: 0 1px #28140f;
+    }
+    .category[data-current="true"] {
+      border-color: #e6b76a;
+      background: linear-gradient(180deg, #d4a451, #ad7131);
+      color: #2d1a10;
+      box-shadow: inset .28cqw 0 #ffe2a2, inset 0 0 0 1px #9f642e;
+      text-shadow: 0 1px #ffe4a545;
+    }
+    .category[data-current="true"]::after { content: ""; width: .65cqw; aspect-ratio: 1; background: #552c18; transform: rotate(45deg); }
+    .category[aria-disabled="false"]:hover { border-color: #ffe3a7; }
+    .category[aria-disabled="true"] { border-color: #6e6459; background: #3f3832; color: #c3b8a8; box-shadow: none; text-shadow: none; }
+    .category[aria-disabled="true"]::after { background: #b5a899; }
+
+    .subpanel {
+      display: grid;
+      grid-template-rows: 6.05cqw minmax(0, 1fr);
+      min-width: 0;
+      min-height: 0;
+      border: 1px solid #987245;
+      background: radial-gradient(ellipse at 40% 0, #4a3426, #2a211a 68%, #231b16);
+      box-shadow: inset 0 0 0 2px #1c1511;
+    }
+    .subpanel-title {
+      display: flex;
+      align-items: center;
+      gap: 1.05cqw;
+      margin: 0 .7cqw;
+      padding: 0 .98cqw;
+      border-bottom: 1px solid #967049;
+      color: #f7d394;
+      font: 800 3.4cqw/1.05 var(--serif);
+      letter-spacing: .12cqw;
+    }
+    .subpanel-title::before { content: ""; width: .45cqw; height: 2.65cqw; background: linear-gradient(#eac17e, #a16f41); }
+    .actions {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-auto-rows: 7.2cqw;
+      align-content: start;
+      gap: .9cqw;
+      padding: 1cqw 1.16cqw;
+      overflow: auto;
+    }
+    .command {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: .42cqw;
+      padding: 0 1.4cqw;
+      border: 1px solid #bc996b;
+      border-radius: .24cqw;
+      background:
+        repeating-linear-gradient(104deg, #ac846d13 0 1px, transparent 1px 7px),
+        linear-gradient(180deg, #f4e7ce, #d7bb8d 90%, #c5a676 94%);
+      box-shadow: inset 0 0 0 1px #f9e9c86f, 0 2px 0 #17100c;
+      color: #3f2317;
+      text-align: start;
+    }
+    .command-name { font: 800 3cqw/1.14 var(--serif); white-space: nowrap; }
+    .command-mark { color: #6e482b; font-size: 1.66cqw; line-height: 1; white-space: nowrap; }
+    .command-mark:empty::after { content: ""; display: block; width: .65cqw; aspect-ratio: 1; border: solid currentColor; border-width: .14cqw .14cqw 0 0; transform: rotate(45deg); }
+    .command[aria-disabled="false"]:hover { border-color: #fbdf9c; box-shadow: inset 0 0 0 1px #fff3d7, 0 2px 0 #17100c; }
+    .command[data-current="true"] { border-color: #ffe3a2; background: linear-gradient(180deg, #ffe2a2, #e9b85f 93%, #ca9651); box-shadow: inset .32cqw 0 #fff1c1, inset 0 0 0 1px #bf8f45, 0 2px 0 #17100c; }
+    .command[aria-disabled="true"][data-current="false"] { border-color: #7e756c; background: linear-gradient(#635b54, #514943); color: #e0d6ca; box-shadow: inset 0 0 0 1px #453e38; }
+    .command[aria-disabled="true"][data-current="false"] .command-mark { color: #f0e2d3; }
+    .command[aria-disabled="true"] .command-mark:empty { visibility: hidden; }
+    .empty { grid-column: 1 / -1; align-self: center; color: #deccad; font-size: 2.25cqw; }
+
+    .review { display: grid; gap: 14px; font-size: 14px; }
+    .review-section { border: 1px solid #665039; border-radius: 10px; background: #29211b; padding: 16px; }
+    .review h2 { margin: 0; color: #f1dfbf; font-size: 16px; }
+    .review p { margin: 7px 0 0; color: #d0c1ad; line-height: 1.55; }
+    .review label { display: block; margin-top: 12px; }
+    .review select, .review button { width: 100%; min-height: 38px; border: 1px solid #8b7054; border-radius: 5px; background: #392d24; color: #f9ead4; }
+    .review select { margin-top: 5px; padding-inline: 7px; }
+    .review input { accent-color: #eebf76; }
+    .review button:not(:disabled):hover { background: #604633; }
+    .review button:disabled { background: #3c3631; border-color: #6e655a; color: #cabfb2; }
+    .game-view { margin-top: 12px; color: #f0ce91; font-weight: 650; line-height: 1.4; }
+    .review .review-back { margin-top: 12px; }
+    .screen-only .workspace { display: block; width: min(100vw, calc(100dvh * var(--panel-ratio, 1.333333))); padding: 0; }
+    .screen-only :is(figcaption, .review) { display: none; }
+    .panel-window[data-layout="wide"] .panel {
+      grid-template-rows: 6.5cqw minmax(0, 1fr);
+      padding: 1.82cqw 2.7cqw;
+      gap: 1.05cqw;
+    }
+    .panel-window[data-layout="wide"] .panel-header h1 { font-size: 4.1cqw; }
+    .panel-window[data-layout="wide"] .categories { padding: .45cqw; gap: .38cqw; }
+    .panel-window[data-layout="wide"] .category { min-height: 4.8cqw; font-size: 2.5cqw; }
+    .panel-window[data-layout="wide"] .subpanel { grid-template-rows: 4.1cqw minmax(0, 1fr); }
+    .panel-window[data-layout="wide"] .subpanel-title { font-size: 2.9cqw; }
+    .panel-window[data-layout="wide"] .actions { grid-auto-rows: 5.54cqw; gap: .7cqw; padding: .7cqw 1.1cqw; }
+    .panel-window[data-layout="wide"] .command-name { font-size: 2.56cqw; }
+    .panel-window[data-layout="tall"] .panel { grid-template-rows: 10cqw minmax(0, 1fr); gap: 1.8cqw; }
+    .panel-window[data-layout="tall"] .board { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+    .panel-window[data-layout="tall"] .categories { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .panel-window[data-layout="tall"] .category { min-height: 7.25cqw; }
+    .panel-window[data-layout="tall"] .subpanel { grid-template-rows: 7.5cqw minmax(0, 1fr); }
+    .panel-window[data-layout="tall"] .actions { grid-auto-rows: 9.15cqw; }
+    .panel-window[data-density="tight"] .actions { grid-auto-rows: 7.75cqw; }
+    .panel-window[data-layout="tall"] .command-name { font-size: 3.58cqw; }
+    .panel-window[data-layout="tall"] .panel-header h1 { font-size: 6.25cqw; }
+    .panel-window .panel { grid-template-rows: auto minmax(0, 1fr); gap: 1.65cqw; }
+    .panel [hidden] { display: none !important; }
+    .system-hud { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center;
+      min-height: 4.1cqw; border: 1px solid #90633b; background: #2d2118; color: #f5dfb8;
+      text-align: center; font: 600 1.95cqw/1.2 system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .system-hud .hot { color: #ff7670; }
+    .home-page { display: grid; grid-template-rows: 1fr 1fr 1fr; grid-template-columns: 1fr 1fr; gap: 2cqw; min-height: 0; }
+    .overview { grid-column: 1 / -1; min-width: 0; border: 1px solid #90633b; background: #30231b;
+      padding: 1.7cqw 2.25cqw; display: grid; grid-template-rows: auto 1fr; gap: 1.1cqw; }
+    .overview h1 { color: #f5d293; font-size: 3.1cqw; margin: 0; font-weight: 700; }
+    .overview dl { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 1cqw; margin: 0; align-items: center; }
+    .overview dt { color: #e8cfaa; font-size: 2.2cqw; }
+    .overview dd { color: #f5d293; margin: .55cqw 0 0; font-size: 3.95cqw; line-height: 1.12; font-weight: 700; }
+    .home-entry, .return-home { border: 1px solid #aa7951; color: #f7dfb5;
+      background: linear-gradient(#713f30, #42231c); font-family: inherit; font-size: 4cqw; font-weight: 650; }
+    .home-entry.primary { grid-column: 1 / -1; background: linear-gradient(#ffe4a5, #c99756); color: #45271a; font-size: 5.4cqw; }
+    .home-entry:disabled { background: #514941; color: #c2b7a8; border-color: #74695c; }
+    .force-page { display: grid; min-height: 0; grid-template-rows: 4.6cqw minmax(0, 1fr); gap: 1.05cqw; }
+    .force-page .panel-header { grid-template-columns: minmax(0, 1fr) auto; }
+    .force-page .panel-header h1 { font-size: 3.05cqw !important; }
+    .return-home { padding-inline: 2cqw; font-size: 2.1cqw; }
+    .panel-window .force-page .board { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+    .panel-window .force-page .categories { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+    .panel-window .force-page .category { min-height: 6cqw; padding: 0; text-align: center; }
+    .force-page .subpanel { display: block; min-height: 0; padding: 0; overflow: auto; }
+    .force-page .actions { grid-auto-rows: 9.5cqw !important; overflow: visible; }
+    .panel-window[data-layout="tall"] .force-page { grid-template-rows: 7cqw minmax(0, 1fr); }
+    .panel-window[data-layout="tall"] .force-page .categories { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .panel-window[data-layout="tall"] .force-page .actions { grid-template-columns: minmax(0, 1fr); grid-auto-rows: 12cqw !important; }
+    .panel-window[data-layout="tall"] .system-hud { min-height: 6.5cqw; font-size: 2.6cqw; }
+    @media (max-width: 740px) { .workspace { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 12px; } }
+  </style>
+</head>
+<body>
+  <main class="workspace">
+    <figure class="display-frame">
+      <figcaption><span>RP Duo 下屏 · 交互原型</span><span>1280 × 960</span></figcaption>
+      <div class="panel-window">
+        <section class="panel" aria-label="三国志14下屏">
+          <div class="system-hud" aria-label="设备状态">
+            <span>14:32</span><span>30 FPS</span><span>CPU 68°C</span>
+            <span class="hot">GPU 81°C</span><span>72%</span>
+          </div>
+          <div class="home-page" id="home-page">
+            <section class="overview">
+              <h1>势力概况</h1>
+              <dl>
+                <div><dt>游戏日期</dt><dd>190年 8月 中旬</dd></div>
+                <div><dt>命令书</dt><dd>10</dd></div>
+                <div><dt>当前阶段</dt><dd id="phase">战略阶段</dd></div>
+              </dl>
+            </section>
+            <button class="home-entry primary" type="button" id="force-entry">势力命令</button>
+            <button class="home-entry" type="button" data-shortcut="情报">情报</button>
+            <button class="home-entry" type="button" data-shortcut="地图显示">地图显示</button>
+          </div>
+          <div class="force-page" id="force-page" hidden>
+            <header class="panel-header">
+              <h1 id="panel-title">势力命令</h1>
+              <button class="return-home" type="button" id="return-home">返回首页</button>
+            </header>
+            <div class="board">
+              <div class="categories" id="commands" role="group" aria-label="势力分类"></div>
+              <section class="subpanel" id="subpanel-title" aria-label="具体指令">
+                <div class="actions" id="actions" role="group" aria-label="具体指令"></div>
+              </section>
+            </div>
+          </div>
+        </section>
+      </div>
+    </figure>
+
+    <aside class="review" aria-label="原型审阅控件">
+      <section class="review-section">
+        <h2>上屏流程预览</h2>
+        <p>此处模拟游戏画面与焦点。</p>
+        <div class="game-view" id="game-view" role="status"></div>
+        <label id="edited-control" hidden><input type="checkbox" id="native-edited"> 模拟上屏已经选择参数</label>
+        <button class="review-back" id="native-back" type="button" hidden>B · 返回上一级</button>
+      </section>
+      <section class="review-section">
+        <h2>切换审阅场景</h2>
+        <label for="edition">游戏版本</label>
+        <select id="edition">
+          <option value="complete">威力加强传承版</option>
+          <option value="pk">原威力加强版</option>
+        </select>
+        <label for="scenario">上屏状态</label>
+        <select id="scenario">
+          <option value="tracked">战略地图 · 菜单焦点可识别</option>
+          <option value="progress">进行阶段</option>
+          <option value="unknown">标题、弹窗或状态未知</option>
+        </select>
+        <label for="aspect">下屏比例</label>
+        <select id="aspect">
+          <option value="4:3">4:3 · RP Duo</option>
+          <option value="16:10">16:10</option>
+          <option value="16:9">16:9</option>
+          <option value="1:1">1:1</option>
+          <option value="3:4">3:4</option>
+          <option value="9:16">9:16</option>
+          <option value="auto">跟随窗口比例</option>
+        </select>
+        <label><input type="checkbox" id="rank"> 爵位达到「公」</label>
+      </section>
+      <section class="review-section">
+        <h2>模拟指令可用性</h2>
+        <label for="preview-command">当前分类中的指令</label>
+        <select id="preview-command"></select>
+        <label for="preview-state">原版状态</label>
+        <select id="preview-state">
+          <option value="available">可用</option>
+          <option value="disabled">已出现但不可用</option>
+          <option value="locked">未解锁</option>
+        </select>
+      </section>
+    </aside>
+  </main>
+
+  <script src="../companion/catalog.js"></script>
+  <script>
+    const {pk: pkCategories, complete: completeCategories} = SAN14_MENUS;
+
+    const panel = document.querySelector('.panel');
+    const commands = document.querySelector('#commands');
+    const actions = document.querySelector('#actions');
+    const subpanelTitle = document.querySelector('#subpanel-title');
+    const panelTitle = document.querySelector('#panel-title');
+    const edition = document.querySelector('#edition');
+    const scenario = document.querySelector('#scenario');
+    const rank = document.querySelector('#rank');
+    const nativeBack = document.querySelector('#native-back');
+    const editedControl = document.querySelector('#edited-control');
+    const nativeEdited = document.querySelector('#native-edited');
+    const phase = document.querySelector('#phase');
+    const gameView = document.querySelector('#game-view');
+    const previewCommand = document.querySelector('#preview-command');
+    const previewState = document.querySelector('#preview-state');
+    const aspect = document.querySelector('#aspect');
+    const panelWindow = document.querySelector('.panel-window');
+    const workspace = document.querySelector('.workspace');
+    const homePage = document.querySelector('#home-page');
+    const forcePage = document.querySelector('#force-page');
+    const forceEntry = document.querySelector('#force-entry');
+    const shortcuts = [...document.querySelectorAll('[data-shortcut]')];
+    forceEntry.addEventListener('click', () => { homePage.hidden = true; forcePage.hidden = false; });
+    document.querySelector('#return-home').addEventListener('click', () => {
+      forcePage.hidden = true;
+      homePage.hidden = false;
+    });
+    shortcuts.forEach(button => button.addEventListener('click', () => {
+      gameView.textContent = `原版 · ${button.dataset.shortcut}`;
+    }));
+
+    const previewSettings = new URLSearchParams(location.search);
+    if (previewSettings.has('screen')) document.body.classList.add('screen-only');
+    const requestedAspect = previewSettings.get('aspect');
+    if ([...aspect.options].some(option => option.value === requestedAspect)) aspect.value = requestedAspect;
+    else if (previewSettings.has('screen')) aspect.value = 'auto';
+    if (previewSettings.get('edition') === 'pk') edition.value = 'pk';
+    if (previewSettings.get('rank') === 'public') rank.checked = true;
+
+    const itemOverrides = new Map();
+    let categories = [];
+    let viewedCategory = null;
+    let returnedCategory = null;
+    let active = null;
+    let categoryButtons = [];
+    let actionButtons = [];
+
+    function fitPanel() {
+      const [width, height] = aspect.value === 'auto' ? [innerWidth, innerHeight] : aspect.value.split(':').map(Number);
+      const ratio = Math.max(9 / 16, Math.min(2, width / Math.max(height, 1)));
+      workspace.style.setProperty('--panel-ratio', String(ratio));
+      panelWindow.dataset.layout = ratio >= 1.5 ? 'wide' : ratio < 1.2 ? 'tall' : 'classic';
+      panelWindow.dataset.density = ratio >= .95 && ratio < 1.2 ? 'tight' : 'regular';
+    }
+
+    function categoryVisible(category) {
+      return category.name !== '出征' || rank.checked;
+    }
+
+    function itemState(item) {
+      return itemOverrides.get(item) ?? (edition.value === 'complete' && item === '介绍' ? 'disabled' : 'available');
+    }
+
+    function createButton(label, onClick) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = label;
+      button.addEventListener('click', () => {
+        if (button.getAttribute('aria-disabled') !== 'true') onClick();
+      });
+      return button;
+    }
+
+    function viewCategory(category) {
+      viewedCategory = category;
+      subpanelTitle.setAttribute('aria-label', category.name);
+      actions.replaceChildren();
+      previewCommand.replaceChildren();
+      actionButtons = category.items.map(item => {
+        const option = document.createElement('option');
+        option.value = item;
+        option.textContent = item;
+        previewCommand.append(option);
+
+        const button = createButton('', () => openCommand(category, item));
+        button.className = 'command';
+        const name = document.createElement('span');
+        name.className = 'command-name';
+        name.textContent = item;
+        const mark = document.createElement('span');
+        mark.className = 'command-mark';
+        button.append(name, mark);
+        actions.append(button);
+        return {item, button, mark};
+      });
+      previewState.value = itemState(previewCommand.value);
+      const empty = document.createElement('div');
+      empty.className = 'empty';
+      empty.textContent = '暂无已解锁指令';
+      empty.hidden = true;
+      actions.append(empty);
+    }
+
+    function openCommand(category, item) {
+      if (active?.category === category && active.item === item) return;
+      active = {category, item};
+      returnedCategory = null;
+      nativeEdited.checked = false;
+      if (viewedCategory !== category) viewCategory(category);
+      render();
+    }
+
+    function setCurrent(button, current) {
+      button.dataset.current = String(current);
+      if (current) button.setAttribute('aria-current', 'true');
+      else button.removeAttribute('aria-current');
+    }
+
+    function render() {
+      const progress = scenario.value === 'progress';
+      const unknown = scenario.value === 'unknown';
+      const paused = progress || unknown;
+      const canSelect = !paused && !nativeEdited.checked;
+      if (active && nativeEdited.checked && viewedCategory !== active.category) viewCategory(active.category);
+      forceEntry.disabled = paused;
+      for (const button of shortcuts) button.disabled = paused || Boolean(active);
+
+      for (const {category, button} of categoryButtons) {
+        button.hidden = !categoryVisible(category);
+        setCurrent(button, category === viewedCategory);
+        button.setAttribute('aria-disabled', String(!canSelect));
+      }
+      let hasVisibleAction = false;
+      for (const {item, button, mark} of actionButtons) {
+        const availability = itemState(item);
+        const selected = viewedCategory === active?.category && item === active.item;
+        button.hidden = availability === 'locked';
+        hasVisibleAction ||= !button.hidden;
+        setCurrent(button, selected);
+        button.setAttribute('aria-disabled', String(!canSelect || availability !== 'available'));
+        mark.textContent = selected ? '当前指令' : availability === 'disabled' ? '不可用' : '';
+      }
+      actions.querySelector('.empty').hidden = hasVisibleAction;
+
+      phase.textContent = progress ? '进行阶段' : unknown ? '等待地图' : active ? '操作界面' : '战略阶段';
+      panel.dataset.paused = String(paused);
+      nativeBack.hidden = paused || (!active && !returnedCategory);
+      editedControl.hidden = !active;
+
+      if (progress) {
+        gameView.textContent = '进行阶段';
+      } else if (unknown) {
+        gameView.textContent = '当前画面未识别';
+      } else if (active) {
+        gameView.textContent = `操作界面 · ${active.category.name} › ${active.item}`;
+      } else if (returnedCategory) {
+        gameView.textContent = `势力菜单 · ${returnedCategory.name}`;
+      } else {
+        gameView.textContent = '战略地图';
+      }
+    }
+
+    function resetToMap() {
+      active = null;
+      returnedCategory = null;
+      nativeEdited.checked = false;
+      render();
+    }
+
+    function loadEdition() {
+      const complete = edition.value === 'complete';
+      panelTitle.textContent = complete ? '势力命令' : '势力指令';
+      forceEntry.textContent = panelTitle.textContent;
+      categories = complete ? completeCategories : pkCategories;
+      itemOverrides.clear();
+      commands.replaceChildren();
+      categoryButtons = categories.map(category => {
+        const button = createButton(category.name, () => {
+          viewCategory(category);
+          render();
+        });
+        button.className = 'category';
+        commands.append(button);
+        return {category, button};
+      });
+      viewCategory(categories[2]);
+      resetToMap();
+    }
+
+    nativeBack.addEventListener('click', () => {
+      returnedCategory = active?.category ?? null;
+      active = null;
+      nativeEdited.checked = false;
+      render();
+    });
+    scenario.addEventListener('change', resetToMap);
+    rank.addEventListener('change', () => {
+      if (!categoryVisible(viewedCategory)) viewCategory(categories[2]);
+      resetToMap();
+    });
+    edition.addEventListener('change', loadEdition);
+    nativeEdited.addEventListener('change', render);
+    aspect.addEventListener('change', fitPanel);
+    window.addEventListener('resize', fitPanel);
+    previewCommand.addEventListener('change', () => { previewState.value = itemState(previewCommand.value); });
+    previewState.addEventListener('change', () => {
+      itemOverrides.set(previewCommand.value, previewState.value);
+      if (active?.item === previewCommand.value && previewState.value !== 'available') resetToMap();
+      else render();
+    });
+    loadEdition();
+    fitPanel();
+    if (previewSettings.get('view') === 'exploration') openCommand(viewedCategory, '探索');
+  </script>
+</body>
+</html>

@@ -1,6 +1,10 @@
 .DS_Store
+._*
 *.apk
 *.nup
 *.xci
 *.nsp
 *.keys
+
+/dist/
+__pycache__/

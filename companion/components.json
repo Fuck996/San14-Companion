@@ -1,0 +1,13 @@
+{
+  "source": "prototype/design-command.png",
+  "layouts": {
+    "standard": {"width": 1280, "height": 960, "category_placement": "left"},
+    "compact": {"width": 900, "height": 1160, "category_placement": "top"}
+  },
+  "components": {
+    "panel": {"assets": ["base", "lacquer", "well"], "slice": [4, 4, 4, 4]},
+    "category": {"assets": ["lacquer", "gold"], "states": ["default", "selected", "hidden"], "size": [205, 80]},
+    "command": {"assets": ["paper", "gold", "disabled"], "states": ["default", "opened", "disabled", "hidden"], "size": [452, 87]},
+    "text": {"atlas": "type/serif.png", "metrics": "type/serif.mfnt"}
+  }
+}
