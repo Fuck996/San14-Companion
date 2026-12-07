@@ -8,7 +8,7 @@
 
 本包面向《三国志14 威力加强传承版》亚洲版 1.1.1（`0100CD4012DCA000`）。原版游戏需已能在花生中启动。
 
-- 接入 4NPC 安装源的花生中文分支可在「设置 → 屏幕 → 双屏伴侣」在线安装。退出游戏，找到《三国志14》，安装后重新启动游戏。
+- [花生中文分支 0.1.11.1 及以上](https://github.com/Fuck996/peanuts-native/releases)可在「设置 → 屏幕 → 双屏伴侣」从 4NPC 安装源在线安装。退出游戏，找到《三国志14》，安装后重新启动游戏。
 - 也可从 [Releases](https://github.com/Fuck996/San14-Companion/releases) 下载原始 `.dsmod.zip`，在同一页面选择「从文件安装」。
 
 [小红书](https://xhslink.cn/o/A6lISDxIPiT) · [B 站](https://space.bilibili.com/3706971291126166) · [GitHub](https://github.com/Fuck996/San14-Companion)
