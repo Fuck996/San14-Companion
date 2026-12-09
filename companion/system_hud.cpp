@@ -93,8 +93,12 @@ void SystemHud::Publish(const EdenDsmodHostApi& host) {
         std::strftime(text, sizeof(text), "%H:%M", &local);
         publish("san14.hud.clock", text);
     }
-    const auto fps = host.get_i64(host.userdata, "@perf.fps", -1);
-    if (fps >= 0) std::snprintf(text, sizeof(text), "%lld FPS", static_cast<long long>(fps));
+    const auto displayed_fps = host.get_i64(host.userdata, "@perf.display_fps", -1);
+    const auto fps = displayed_fps >= 0 ? displayed_fps : host.get_i64(host.userdata, "@perf.fps", -1);
+    if (fps >= 0) {
+        std::snprintf(text, sizeof(text), "%s %lld FPS", displayed_fps >= 0 ? "上屏" : "原生",
+                      static_cast<long long>(fps));
+    }
     publish("san14.hud.fps", fps >= 0 ? text : "— FPS");
     const auto battery = host.get_i64(host.userdata, "@device.battery_pct", -1);
     const auto charging = host.get_i64(host.userdata, "@device.charging", 0) == 1;

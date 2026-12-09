@@ -21,7 +21,7 @@ CATEGORY_IDS = ("campaign", "appointments", "officers", "schemes", "diplomacy", 
 COMMAND_SLOTS = 12
 FACTION_SLOTS = 51
 NAME = "San14Companion"
-VERSION = "0.4.8"
+VERSION = "0.4.9"
 ROOT = Path(__file__).resolve().parent
 ICONS = ("clock", "fps", "cpu", "gpu", "battery", "gold", "food", "troops",
          "officers", "commands", "intel", "map", "orders")
@@ -158,7 +158,8 @@ def status_bar(live: bool) -> list[dict]:
                 widgets.append(label(pos, fallback, color=color, scale=5, **sizing,
                                      need_bind=f"san14.hud.{key}.{level}", **binding))
         else:
-            widgets.append(label(pos, fallback, color="#FFDFE7E9", scale=5, **sizing, **binding))
+            widgets.append(label(pos, fallback, color="#FFDFE7E9", scale=4 if key == "fps" else 5,
+                                 **sizing, **binding))
     return widgets
 
 
@@ -368,7 +369,7 @@ def build_menu(edition: str, library: Path | None = None) -> dict:
 
 
 def collect_texts(manifest: dict) -> set[str]:
-    texts = {"0123456789,:%—°C CPU GPU FPS -年月上中下旬充电"}
+    texts = {"0123456789,:%—°C CPU GPU FPS -年月上中下旬充电上屏原生"}
     texts.add((ROOT / "assets" / "faction-name-glyphs.txt").read_text(encoding="utf-8"))
     for page in manifest["pages"]:
         for widget in page["widgets"]:
