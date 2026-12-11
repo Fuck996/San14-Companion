@@ -21,7 +21,7 @@ CATEGORY_IDS = ("campaign", "appointments", "officers", "schemes", "diplomacy", 
 COMMAND_SLOTS = 12
 FACTION_SLOTS = 51
 NAME = "San14Companion"
-VERSION = "0.4.9"
+VERSION = "0.4.10"
 ROOT = Path(__file__).resolve().parent
 ICONS = ("clock", "fps", "cpu", "gpu", "battery", "gold", "food", "troops",
          "officers", "commands", "intel", "map", "orders")

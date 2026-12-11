@@ -209,9 +209,11 @@ void CheckNativeDialogReturnToMap() {
     assert(navigation.Update(game.state, 820) == Button::Y);
 }
 
+template <uint64_t HeapOffset = 0>
 void CheckClosedMapWithPageBoundedAbi() {
     constexpr uint64_t main = 0x2000000000;
-    constexpr uint64_t heap = 0x1000000000;
+    constexpr uint64_t heap_begin = 0x1000000000;
+    constexpr uint64_t heap = heap_begin + HeapOffset;
     constexpr uint64_t panel = heap + 0x2200;
     constexpr uint64_t hud = heap + 0x100;
     constexpr uint64_t categories = heap + 0x600;
@@ -265,7 +267,7 @@ void CheckClosedMapWithPageBoundedAbi() {
     host.get_i64 = [](void*, const char* key, int64_t) -> int64_t {
         return std::strcmp(key, "@flag:san14.edition") == 0 ? 2 : 1;
     };
-    host.get_heap_begin = [](void*) -> uint64_t { return heap; };
+    host.get_heap_begin = [](void*) -> uint64_t { return heap_begin; };
     host.get_heap_end = [](void*) -> uint64_t { return heap + 0x6000; };
     host.get_read_pointer = [](void* data, uint64_t address, size_t length) -> const uint8_t* {
         const auto& bytes = *static_cast<std::vector<uint8_t>*>(data);
@@ -285,7 +287,13 @@ void CheckClosedMapWithPageBoundedAbi() {
     host.log = [](void*, uint32_t, const char*) {};
     LiveState live;
     GameState state;
-    assert(live.Read(host, state));
+    const auto read_map = [&](LiveState& reader) {
+        for (int sample = 0; sample < 256; ++sample) {
+            if (reader.Read(host, state)) return true;
+        }
+        return false;
+    };
+    assert(read_map(live));
     assert(state.screen == Screen::Map);
     assert(state.entries[2][0] == Entry::CheckInGame);
     assert(state.entries[0][0] == Entry::Unread);
@@ -303,14 +311,14 @@ void CheckClosedMapWithPageBoundedAbi() {
         put(heap + 0x3000 + category * 0x200 + 0x40, 6u);
     }
     LiveState from_city_info;
-    assert(from_city_info.Read(host, state));
+    assert(read_map(from_city_info));
     assert(state.screen == Screen::Map);
     assert(state.entries[2][0] == Entry::CheckInGame);
 
     put(heap, uint64_t{0});
     put(panel + 0x40, 0xfu);
     LiveState from_plain_map;
-    assert(from_plain_map.Read(host, state));
+    assert(read_map(from_plain_map));
     assert(state.screen == Screen::Map && state.entries[2][0] == Entry::CheckInGame);
     put(heap, info_focus);
     put(info_focus, main + 0x26d8b68);
@@ -381,6 +389,107 @@ void CheckClosedMapWithPageBoundedAbi() {
     put(info_focus, main + 0x274fb40);
     assert(from_alliance.Read(host, state));
     assert(state.screen == Screen::Transition);
+}
+
+void CheckRelocatedFactionTables() {
+    constexpr uint64_t heap = 0x1000000000;
+    constexpr uint64_t main = 0x2000000000;
+    constexpr uint64_t blocks = heap + 96 * 1024 * 1024;
+    struct Memory {
+        uint64_t tick = 0;
+        unsigned pages = 0;
+        std::vector<uint8_t> bytes = std::vector<uint8_t>(0x540000);
+    } memory;
+    const auto put = [&]<class T>(uint64_t address, T value) {
+        std::memcpy(memory.bytes.data() + (address - blocks), &value, sizeof(value));
+    };
+    const auto make_tables = [&](uint64_t block, uint16_t year) {
+        // The first city pointer sits at the end of a guest page.
+        const auto table = block + 0x1ff8;
+        const auto put_rows = [&](uint64_t slot, uint64_t type, uint64_t base,
+                                  unsigned count, unsigned stride) {
+            for (unsigned i = 0; i < count; ++i) {
+                put(table + slot + 8 * i, base + stride * i);
+                put(base + stride * i, main + type);
+            }
+        };
+        const auto cities = block + 0x90000;
+        const auto gates = block + 0x95000;
+        const auto corps = block + 0x96000;
+        const auto officers = block + 0xa0000;
+        const auto world = block + 0x220000;
+        put_rows(0, 0x26c5c20, cities, 52, 0x160);
+        put_rows(0x1a0, 0x26c5d48, gates, 11, 0xb8);
+        put_rows(0x398, 0x26c5230, corps, 52, 0x28);
+        put_rows(0x65d18, 0x26c5800, officers, 1851, 0x220);
+        put_rows(0x70b00, 0x26c51d8, block + 0x1a0000, 501, 0x1f8);
+        for (uint16_t i = 1; i < 52; ++i) put(cities + 0x160 * i + 0x0c, i);
+        for (uint16_t i = 1; i < 11; ++i) put(gates + 0xb8 * i + 0x0c, i);
+        put(corps + 0x28 + 0x0c, uint8_t{1});
+        put(cities + 0x160 + 0x2c, uint16_t{1});
+        put(cities + 0x160 + 0x30, uint32_t{1954});
+        put(cities + 0x160 + 0x34, uint32_t{29816});
+        put(cities + 0x160 + 0x38, uint32_t{12208});
+        put(officers + 0x220 + 0x0c, uint16_t{1});
+        put(officers + 0x220 + 0x114, uint16_t{1});
+        put(officers + 0x220 + 0x11a, uint8_t{1});
+        put(table + 0x794b0, world);
+        put(world, main + 0x26cbff0);
+        put(world + 0x30, year);
+        put(world + 0x32, uint8_t{8});
+        put(world + 0x33, uint8_t{11});
+        put(world + 0x36, uint8_t{1});
+        return table;
+    };
+    const auto first = make_tables(blocks, 189);
+    const auto second = make_tables(blocks + 0x300000, 190);
+
+    EdenDsmodHostApi host{};
+    host.userdata = &memory;
+    host.main_base = main;
+    host.get_tick = [](void* data) { return static_cast<Memory*>(data)->tick; };
+    host.get_heap_begin = [](void*) -> uint64_t { return heap; };
+    host.get_heap_end = [](void*) -> uint64_t { return blocks + 0x540000; };
+    host.get_read_pointer = [](void* data, uint64_t address, size_t length) -> const uint8_t* {
+        auto& memory = *static_cast<Memory*>(data);
+        ++memory.pages;
+        assert(length <= 4096 - address % 4096);
+        return address >= blocks && address - blocks + length <= memory.bytes.size() ?
+            memory.bytes.data() + address - blocks : nullptr;
+    };
+    host.read_memory = [](void* data, uint64_t address, void* out, size_t length) -> EdenDsmodBool {
+        const auto& bytes = static_cast<Memory*>(data)->bytes;
+        if (address < blocks || address - blocks + length > bytes.size()) return EDEN_DSMOD_FALSE;
+        std::memcpy(out, bytes.data() + (address - blocks), length);
+        return EDEN_DSMOD_TRUE;
+    };
+
+    FactionData factions;
+    GameState state;
+    state.year = 190;
+    state.month = 8;
+    state.ten_day = 1;
+    state.orders = 10;
+    const auto read_until = [&](uint64_t wanted, uint64_t panel) {
+        for (int sample = 0; sample < 600; ++sample) {
+            memory.pages = 0;
+            ++memory.tick;
+            factions.Read(host, panel, state);
+            assert(memory.pages <= 128);
+            if (factions.Tables() == wanted) {
+                assert(state.faction);
+                assert(state.faction->gold == 1954 && state.faction->food == 29816);
+                assert(state.faction->troops == 12208 && state.faction->officers == 1);
+                return true;
+            }
+        }
+        return false;
+    };
+    // Reject an old but structurally valid world, then find the active one outside the fast range.
+    assert(read_until(second, heap + 0x8000));
+    put(blocks + 0x300000 + 0x220000, uint64_t{0});
+    put(blocks + 0x220000 + 0x30, uint16_t{190});
+    assert(read_until(first, blocks + 0x100));
 }
 
 struct HostFixture {
@@ -498,5 +607,7 @@ int main(int argc, char** argv) {
     CheckLiveAvailabilityBeforeOpening();
     CheckNativeDialogReturnToMap();
     CheckClosedMapWithPageBoundedAbi();
+    CheckClosedMapWithPageBoundedAbi<80 * 1024 * 1024>();
+    CheckRelocatedFactionTables();
     CheckModule();
 }

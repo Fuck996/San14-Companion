@@ -2,6 +2,7 @@
 
 #include "dsmod_module_abi.h"
 #include "faction_data.h"
+#include "heap_scan.h"
 #include "navigation.h"
 
 namespace san14 {
@@ -13,10 +14,9 @@ public:
     uint64_t FactionTables() const { return faction_.Tables(); }
 
 private:
-    bool LocatePanel(const EdenDsmodHostApi& host);
+    bool LocatePanel(const EdenDsmodHostApi& host, uint64_t focus);
     uint64_t panel_ = 0;
-    uint64_t scan_offset_ = 0;
-    uint64_t retry_at_ = 0;
+    HeapScan panel_scan_;
     bool panel_read_failed_ = false;
     int observed_date_ = -1;
     int observed_orders_ = -1;

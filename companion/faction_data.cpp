@@ -32,7 +32,6 @@ constexpr Table Officers{0x65d18, 0x26c5800, 1851, 0x220};
 constexpr Table Units{0x70b00, 0x26c51d8, 501, 0x1f8};
 constexpr uint64_t WorldOffset = 0x794b0;
 constexpr uint64_t WorldClass = 0x26cbff0;
-constexpr size_t PageSize = 4096;
 
 // Force color indices are shared by the banners and minimap marks.
 constexpr std::array<uint32_t, 61> ForceColors{
@@ -376,72 +375,63 @@ EdenDsmodBool LoadFactionMap(const EdenDsmodHostApi& host, uint64_t tables,
     return EDEN_DSMOD_TRUE;
 }
 
-bool FactionData::LocateTables(const EdenDsmodHostApi& host) {
-    const auto tick = host.get_tick(host.userdata);
-    if (tick < next_scan_) return false;
-    const auto start = host.get_heap_begin(host.userdata);
-    const auto end = host.get_heap_end(host.userdata);
-    if (!start || end <= start) return false;
-    const auto limit = std::min<uint64_t>(end - start, 64 * 1024 * 1024);
-    for (unsigned pages = 0; pages < 128 && scan_offset_ < limit; ++pages) {
-        const auto address = start + scan_offset_;
-        const auto count = std::min(limit - scan_offset_, PageSize - address % PageSize);
-        scan_offset_ += count;
-        const auto* page = host.get_read_pointer(host.userdata, address, count);
-        if (!page) continue;
+void FactionData::LocateTables(const EdenDsmodHostApi& host, uint64_t panel, const GameState& state) {
+    const auto totals_for = [&](uint64_t candidate) {
+        uint64_t world = 0;
+        if (!TableBase(host, candidate, Cities) || !TableBase(host, candidate, Officers) ||
+            !ReadAt(host, candidate + WorldOffset, world) || !HasType(host, world, WorldClass)) {
+            return false;
+        }
+        totals_ = ReadTotals(host, candidate, state);
+        return totals_.has_value();
+    };
+    city_table_ = table_scan_.Find(host, panel, [&](uint64_t start, uint64_t address,
+                                                   const uint8_t* page, size_t count) -> uint64_t {
         const auto alignment = (sizeof(uint64_t) - address % sizeof(uint64_t)) % sizeof(uint64_t);
         for (size_t offset = alignment; offset + 2 * sizeof(uint64_t) <= count; offset += sizeof(uint64_t)) {
             const auto first = Field<uint64_t>(page, offset);
             if (first < start || first > UINT64_MAX - Cities.stride ||
                 Field<uint64_t>(page, offset + sizeof(uint64_t)) != first + Cities.stride) continue;
             const auto candidate = address + offset;
-            uint64_t world = 0;
-            if (TableBase(host, candidate, Cities) && TableBase(host, candidate, Officers) &&
-                ReadAt(host, candidate + WorldOffset, world) && HasType(host, world, WorldClass)) {
-                city_table_ = candidate;
-                return true;
-            }
+            if (totals_for(candidate)) return candidate;
             // Once inside the sequence, subsequent slots cannot be its first entry.
             uint16_t city_id = 0;
             if (offset == alignment && HasType(host, first, Cities.type) &&
                 ReadAt(host, first + 0x0c, city_id) && city_id > 0 && city_id < Cities.count &&
-                candidate - city_id * sizeof(uint64_t) >= start) {
+                candidate - start >= city_id * sizeof(uint64_t)) {
                 const auto previous_page = candidate - city_id * sizeof(uint64_t);
-                if (TableBase(host, previous_page, Cities) && TableBase(host, previous_page, Officers) &&
-                    ReadAt(host, previous_page + WorldOffset, world) && HasType(host, world, WorldClass)) {
-                    city_table_ = previous_page;
-                    return true;
-                }
+                if (totals_for(previous_page)) return previous_page;
             }
         }
-    }
-    if (scan_offset_ >= limit) {
-        scan_offset_ = 0;
-        next_scan_ = tick + 120;
-    }
-    return false;
+        return 0;
+    });
 }
 
-void FactionData::Read(const EdenDsmodHostApi& host, GameState& state) {
-    if (state.year <= 0 || (!city_table_ && !LocateTables(host))) return;
+void FactionData::Read(const EdenDsmodHostApi& host, uint64_t panel, GameState& state) {
+    if (state.year <= 0) return;
     const int date = state.year * 100 + state.month * 3 + state.ten_day;
     const auto tick = host.get_tick(host.userdata);
-    if (date != date_) {
-        totals_.reset();
-        next_sample_ = 0;
-    }
-    if (date != date_ || state.orders != orders_ || tick >= next_sample_) {
-        date_ = date;
-        orders_ = state.orders;
+    if (date != date_) totals_.reset();
+    if (city_table_ && (date != date_ || state.orders != orders_ || tick >= next_sample_)) {
         const auto totals = ReadTotals(host, city_table_, state);
         if (totals) {
             totals_ = totals;
             last_good_ = tick;
         } else if (tick - last_good_ > 90) {
             totals_.reset();
+            city_table_ = 0;
         }
         next_sample_ = tick + 30;
     }
+    if (!city_table_) {
+        LocateTables(host, panel, state);
+        if (city_table_) {
+            last_good_ = tick;
+            next_sample_ = tick + 30;
+        }
+    }
+    date_ = date;
+    orders_ = state.orders;
     state.faction = totals_;
 }
 

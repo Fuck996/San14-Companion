@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dsmod_module_extensions.h"
+#include "heap_scan.h"
 #include "navigation.h"
 
 #include <string>
@@ -21,16 +22,15 @@ EdenDsmodBool LoadFactionMap(const EdenDsmodHostApi& host, uint64_t tables,
 
 class FactionData {
 public:
-    void Read(const EdenDsmodHostApi& host, GameState& state);
+    void Read(const EdenDsmodHostApi& host, uint64_t panel, GameState& state);
     void Reset();
     uint64_t Tables() const { return city_table_; }
 
 private:
-    bool LocateTables(const EdenDsmodHostApi& host);
+    void LocateTables(const EdenDsmodHostApi& host, uint64_t panel, const GameState& state);
 
     uint64_t city_table_ = 0;
-    uint64_t scan_offset_ = 0;
-    uint64_t next_scan_ = 0;
+    HeapScan table_scan_;
     uint64_t next_sample_ = 0;
     uint64_t last_good_ = 0;
     int date_ = -1;

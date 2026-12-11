@@ -175,41 +175,23 @@ bool CanUseDialogBack(const EdenDsmodHostApi& host, Command command, Widget focu
 
 } // namespace
 
-bool LiveState::LocatePanel(const EdenDsmodHostApi& host) {
-    if (host.get_tick(host.userdata) < retry_at_) return false;
-    const auto begin = host.get_heap_begin(host.userdata);
-    const auto end = host.get_heap_end(host.userdata);
-    if (!host.main_base || !begin || end <= begin) return false;
-    const auto limit = std::min<uint64_t>(end - begin, 64 * 1024 * 1024);
-    // get_read_pointer is restricted to one guest page by the Companion ABI.
-    constexpr uint64_t chunk = 4096;
-    constexpr unsigned PagesPerSample = 128;
+bool LiveState::LocatePanel(const EdenDsmodHostApi& host, uint64_t focus) {
+    if (!host.main_base) return false;
     const auto vtable = host.main_base + ForcePanelClass;
-    for (unsigned pass = 0; pass < PagesPerSample && scan_offset_ < limit; ++pass) {
-        const auto address = begin + scan_offset_;
-        const auto size = std::min(limit - scan_offset_, chunk - (address & (chunk - 1)));
-        scan_offset_ += size;
-        const auto* bytes = host.get_read_pointer(host.userdata, address, size);
-        if (!bytes) continue;
+    panel_ = panel_scan_.Find(host, focus, [&](uint64_t, uint64_t address,
+                                              const uint8_t* bytes, size_t size) -> uint64_t {
         const auto aligned = (sizeof(uint64_t) - address % sizeof(uint64_t)) % sizeof(uint64_t);
         for (auto offset = aligned; offset + sizeof(uint64_t) <= size; offset += sizeof(uint64_t)) {
             uint64_t value;
             std::memcpy(&value, bytes + offset, sizeof(value));
             if (value != vtable) continue;
             Panel candidate;
-            if (ReadPanel(host, address + offset, candidate)) {
-                panel_ = address + offset;
-                scan_offset_ = 0;
-                host.log(host.userdata, EDEN_DSMOD_LOG_INFO, "SAN14: found the force menu");
-                return true;
-            }
+            if (ReadPanel(host, address + offset, candidate)) return address + offset;
         }
-    }
-    if (scan_offset_ >= limit) {
-        scan_offset_ = 0;
-        retry_at_ = host.get_tick(host.userdata) + 120;
-    }
-    return false;
+        return 0;
+    });
+    if (panel_) host.log(host.userdata, EDEN_DSMOD_LOG_INFO, "SAN14: found the force menu");
+    return panel_ != 0;
 }
 
 void LiveState::Hide() {
@@ -249,7 +231,7 @@ bool LiveState::Read(const EdenDsmodHostApi& host, GameState& result) {
                 panel_ = list.owner;
             }
         }
-        const bool found = panel_ || (LocatePanel(host) && ReadPanel(host, panel_, panel));
+        const bool found = panel_ || (LocatePanel(host, focus_ptr) && ReadPanel(host, panel_, panel));
         if (panel_ != previous_panel) {
             Hide();
         }
@@ -316,7 +298,7 @@ bool LiveState::Read(const EdenDsmodHostApi& host, GameState& result) {
             order_ = order;
             state.menu.order = std::span(order_).first(size);
         }
-        faction_.Read(host, state);
+        faction_.Read(host, panel_, state);
         result = state;
         return true;
     };
