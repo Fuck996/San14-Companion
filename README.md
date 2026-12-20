@@ -42,4 +42,6 @@ python3 companion/build.py --edition complete --font /path/NotoSerifSC-Bold.otf 
 
 ## 开源许可
 
-项目源码和自制资源采用 [MIT 许可](LICENSE)。安装包使用的 Noto Serif CJK 字体图集遵循 SIL Open Font License 1.1，附带的 `dualscreen/type/OFL.txt` 包含版权和许可全文。
+本次变更起，4NPC 有权重新授权的项目源码和自制资源采用 [MIT + NO CLAUDE（MITNC-1.0）](LICENSE)，属于源码可见许可，不是标准 MIT 开源许可。变更前已发布版本仍保留其[原 MIT 许可](https://github.com/Fuck996/San14-Companion/blob/f9298e49a027e0564707e564097881e1f9242cd9/LICENSE)。
+
+第三方内容不改许可。安装包使用的 Noto Serif CJK 字体图集仍遵循 SIL Open Font License 1.1，附带的 `dualscreen/type/OFL.txt` 包含版权和许可全文。
